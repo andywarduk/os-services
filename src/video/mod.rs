@@ -1,6 +1,7 @@
 //! The video service: display selection, capture, encoding and the stream
 //! the KVM receives. Linux captures the scanout through KMS and encodes it
-//! with VAAPI or NVENC without a CPU copy (`kms`); Windows and macOS capture into RAM
+//! with VAAPI or NVENC without a CPU copy, or on the CPU where the GPU has
+//! neither (`kms`); Windows and macOS capture into RAM
 //! and encode with a hardware encoder (`ram`).
 
 pub mod annex_b;

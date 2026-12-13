@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include <chrono>
+#include <string>
 #include <vector>
 
 #include "drmtap.h"
@@ -83,12 +84,21 @@ struct Drmtap {
   void (*cursor_release)(drmtap_ctx *, drmtap_cursor_info *) = nullptr;
   const char *(*error)(drmtap_ctx *) = nullptr;
   const char *(*render_node)(drmtap_ctx *) = nullptr;
+  int (*drm_fd)(drmtap_ctx *) = nullptr;
 };
 
 // The loaded library, or nullptr when it is missing or of another version.
 const Drmtap *drmtap();
 
 void log_drmtap_error(const Drmtap *lib, drmtap_ctx *ctx, const char *what);
+
+// Logs why a pipeline would not open, unless the same reason has been logged
+// since a pipeline last opened. The probes open a pipeline every 2 seconds
+// while none works, as while the display is off, and a reason that lasts
+// would otherwise fill the log.
+void log_open_error(const std::string &message);
+// A pipeline opened: a later failure to open is logged again.
+void forget_open_errors();
 
 // The shortest side, in pixels, of a scanout that counts as a desktop. KWin
 // has a 32x32 framebuffer on the primary plane while it sets a mode, and the
@@ -152,6 +162,11 @@ struct KmsCapture {
   // a new display configuration and KMS_PULL_GRAB_FAILED for a failed grab.
   int32_t grab(KmsFrame &frame);
   void release(KmsFrame &frame);
+  // The framebuffer that the CRTC scans out now, the one a grab would
+  // return. It is read without the helper, in a microsecond rather than the
+  // helper's round trip. 0 when the CRTC shows none, or when the capture
+  // has no CRTC of its own.
+  uint32_t scanout_fb() const;
   // The last grab carries another modifier than the pipeline was built
   // with.
   bool other_modifier() const { return modifier != opened_modifier; }

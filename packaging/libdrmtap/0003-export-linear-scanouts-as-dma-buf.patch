@@ -1,0 +1,41 @@
+From: IP-KVM OS Services
+Subject: [PATCH] helper: export linear scanouts as a DMA-BUF too
+
+The helper exported a DMA-BUF only for tiled and virtio framebuffers, and
+copied the pixels of every other linear one into the socket. A linear
+scanout of a PRIME driver, such as vc4 on a Raspberry Pi, then reached
+drmtap_grab_desc() as pixels only, which it refuses: the split model passes
+the fd on to another process. Every framebuffer now tries the export first;
+the parent maps a linear one as it maps a plain virtio scanout, and the
+pixel copy stays the fallback when the export fails.
+
+diff --git a/helper/drmtap-helper.c b/helper/drmtap-helper.c
+index cb3f079..2c456c0 100644
+--- a/helper/drmtap-helper.c
++++ b/helper/drmtap-helper.c
+@@ -803,8 +803,8 @@ static int grab_and_send(int sock, int drm_fd, uint32_t target_crtc, int is_virt
+     int ret;
+ 
+     /* Export the GEM buffer as a DMA-BUF fd and pass it via SCM_RIGHTS so the
+-     * parent maps it directly — no per-frame pixel copy over the socket. Two
+-     * cases take this path:
++     * parent maps it directly — no per-frame pixel copy over the socket. Every
++     * framebuffer tries this path first:
+      *   - tiled (non-linear) non-virtio framebuffers: the parent EGL-imports and
+      *     GPU-deswizzles. Done BEFORE any MODE_MAP_DUMB on purpose: scanout
+      *     buffers on some drivers are not dumb-mappable (nvidia-drm on Tegra
+@@ -814,8 +814,12 @@ static int grab_and_send(int sock, int drm_fd, uint32_t target_crtc, int is_virt
+      *     directly (plain, guest RAM) or reads back on the GPU (virgl, tagged
+      *     FLAG_VIRGL — a CPU mmap of a host-side resource is black). Replaces the
+      *     V2 pixel copy, dropping the helper's per-frame CPU cost.
+-     * Either way, if the export fails we fall through to the dumb-map pixel path. */
+-    if (meta.modifier != 0 /* DRM_FORMAT_MOD_LINEAR */ || is_virtio) {
++     *   - linear framebuffers of a PRIME driver, such as vc4 on a Raspberry Pi:
++     *     drmtap_grab_desc() passes the scanout on to another process, which
++     *     needs the fd; pixels copied into this socket give it nothing to pass.
++     *     The parent maps the fd as it maps a plain virtio scanout.
++     * Any case, if the export fails we fall through to the dumb-map pixel path. */
++    {
+         int prime_fd = -1;
+         /* Export the scanout DMA-BUF READ-ONLY. Capture only ever reads the
+          * framebuffer, and the fd is passed to an unprivileged process over

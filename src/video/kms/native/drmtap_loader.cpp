@@ -49,6 +49,7 @@ Drmtap load_drmtap() {
   lib.cursor_release = (decltype(lib.cursor_release))resolve("drmtap_cursor_release");
   lib.error = (decltype(lib.error))resolve("drmtap_error");
   lib.render_node = (decltype(lib.render_node))resolve("drmtap_render_node");
+  lib.drm_fd = (decltype(lib.drm_fd))resolve("drmtap_drm_fd");
   // The struct layouts come from the vendored header, so a library built
   // from another minor version would be read with the wrong offsets.
   if (complete) {

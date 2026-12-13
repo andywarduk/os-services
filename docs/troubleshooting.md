@@ -175,7 +175,7 @@ When the service sends no video, the KVM shows its HDMI capture. The clipboard, 
 
 **Cause:** The GPU or its driver cannot encode the display.
 
-**Fix:** Use Intel or AMD graphics with a current Mesa VAAPI driver, or NVIDIA graphics with the proprietary driver.
+**Fix:** Use Intel or AMD graphics with a current Mesa VAAPI driver, or NVIDIA graphics with the proprietary driver. On a Raspberry Pi, the CPU encodes the video; if this message appears there, see [Raspberry Pi](install.md#raspberry-pi).
 
 </details>
 
@@ -184,7 +184,7 @@ When the service sends no video, the KVM shows its HDMI capture. The clipboard, 
 
 **Cause:** The computer does not have the VAAPI, EGL or GLES libraries. The AppImage does not include them, because they must match the graphics driver. The service runs without them, but it cannot send video, so the KVM shows its HDMI capture. The log line ends with the name of the missing library.
 
-**Fix:** Install the libraries, for example on Debian and Ubuntu: `sudo apt install libva2 libva-drm2 libegl1 libgles2`. Then restart the service, or sign out and sign in again. Video also needs a VAAPI driver for the GPU; many ARM boards have none.
+**Fix:** Install the libraries, for example on Debian and Ubuntu: `sudo apt install libva2 libva-drm2 libegl1 libgles2`. Then restart the service, or sign out and sign in again. Video also needs a VAAPI driver for the GPU; many ARM boards have none. A Raspberry Pi needs none: the CPU encodes the video (see [Raspberry Pi](install.md#raspberry-pi)), but the libraries must still be installed.
 
 </details>
 

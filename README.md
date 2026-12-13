@@ -32,7 +32,7 @@ The service and the [IP-KVM OS Services protocol](PROTOCOL.md) are vendor-neutra
   | macOS 12.3 or later | Apple silicon | VideoToolbox | Yes |
   | macOS 12.3 or later | Intel | VideoToolbox | No |
   | Linux with KMS | x64 | VAAPI (Intel or AMD graphics), or NVENC (NVIDIA proprietary driver, Wayland only). If the VAAPI driver has no H.264 encoder, the CPU encodes with OpenH264. | Yes |
-  | Linux with KMS | arm64 | As on x64. Not tested on hardware. | No |
+  | Linux with KMS | arm64 | As on x64. On a Raspberry Pi, whose GPU has no video encoder, the CPU encodes with OpenH264. Tested on a Raspberry Pi 5. | No |
   | Linux with KMS | armhf (ARMv7) | As on x64. Not tested on hardware. | No |
 
   Windows on ARM is not supported. macOS on Intel and Linux on arm64 and armhf are added by this branch.

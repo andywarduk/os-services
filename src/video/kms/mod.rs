@@ -1,7 +1,8 @@
 //! The Linux pipeline. Scanout frames go from the display engine into the
 //! GPU's encoder (VAAPI, or NVENC through CUDA on NVIDIA's driver) without
 //! touching a CPU core, and the worker pulls them itself: the streaming
-//! thread submits nothing.
+//! thread submits nothing. A display engine without either, as on a
+//! Raspberry Pi, has its scanout read and encoded on the CPU.
 
 mod capture;
 pub mod capture_test;

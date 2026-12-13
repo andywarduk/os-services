@@ -94,7 +94,7 @@ This command records 30 seconds of the display to `out.h264`. Then it shows the 
 - To select the display, add `--capture-test-display NAME`.
 - To encode H.265 instead of H.264, add `--capture-test-h265`.
 
-On a computer with NVIDIA's driver, the test also writes the time of each stage of a frame every 5 seconds, in a line that starts with `kms nvenc stages`. The stages are `pace` (the wait for the next frame), `grab`, `cursor`, `draw`, `copy` and `encode`. Each stage shows its median and its 95th percentile in milliseconds. To get these lines from a service that you run with `--run`, set the environment variable `OS_SERVICES_KMS_STAGES=1`.
+On a computer with NVIDIA's driver, the test also writes the time of each stage of a frame every 5 seconds, in a line that starts with `kms nvenc stages`. The stages are `pace` (the wait for the next frame), `grab`, `cursor`, `draw`, `copy` and `encode`. On a Raspberry Pi, the line starts with `kms cpu stages`: there `grab` is the check of which framebuffer the display shows, with a grab only when it changed, `draw` is the read of the display, with the cursor drawn in and the conversion to I420, `copy` is not used, and `encode` is the wait for the previous frame, which encodes on another thread meanwhile. Each stage shows its median and its 95th percentile in milliseconds. To get these lines from a service that you run with `--run`, set the environment variable `OS_SERVICES_KMS_STAGES=1`.
 
 ## Test tools
 

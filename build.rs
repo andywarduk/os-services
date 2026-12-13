@@ -128,6 +128,7 @@ fn build_kms_library(mut build: cc::Build, native: &str) {
                 "kms_capture.cpp",
                 "kms_vaapi.cpp",
                 "kms_nvenc.cpp",
+                "kms_cpu.cpp",
             ]
             .map(|file| format!("{native}/{file}")),
         )
@@ -135,7 +136,7 @@ fn build_kms_library(mut build: cc::Build, native: &str) {
     let exports = out.join("kms_exports.map");
     std::fs::write(
         &exports,
-        "{ global: kms_vaapi_*; kms_nvenc_*; local: *; };\n",
+        "{ global: kms_vaapi_*; kms_nvenc_*; kms_cpu_*; local: *; };\n",
     )
     .expect("write the export list");
     let library = out.join("libipkvm-kms.so");

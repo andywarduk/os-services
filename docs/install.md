@@ -69,6 +69,12 @@ The service starts at sign-in through the systemd user unit and the autostart en
 
 On Linux, the GPU encodes the video with VAAPI (Intel and AMD) or NVENC (NVIDIA, Wayland only). If the computer has no H.264 encoder, for example on Fedora, the service shows a dialog that tells you what to install. Until then, the KVM shows its HDMI capture.
 
+### Raspberry Pi
+
+A Raspberry Pi has no VAAPI or NVENC encoder, so the CPU reads the display and OpenH264 encodes it. Install OpenH264 if it is not there: `sudo apt install libopenh264-8` on Raspberry Pi OS based on Debian 13, `libopenh264-7` on Debian 12. The CPU pipeline sends H.264 only, at the display's refresh rate up to 60 frames a second. While the desktop does not change, it sends one frame a second, which the KVM's web page needs, and at 2560x1440 uses about 2.5% of one CPU core.
+
+The CPU's time per frame grows with the resolution. A Raspberry Pi 5 keeps up with 30 frames a second at 1920x1080. At 2560x1440, it sends about 24 frames a second while a video plays on the screen. For smoother video, choose a 1920x1080 EDID in the KVM's web UI.
+
 ### NVIDIA
 
 On the NVIDIA proprietary driver, the service sends video only in a Wayland session. In an X11 session, the KVM shows its HDMI capture.

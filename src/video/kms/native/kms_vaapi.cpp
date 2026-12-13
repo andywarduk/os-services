@@ -524,6 +524,7 @@ void *kms_vaapi_new_encoder(const char *device, uint32_t connector_id, const cha
   self->composited_frame = av_frame_alloc();
   self->download = av_frame_alloc();
   self->capture.start_pacing(self->fps);
+  forget_open_errors();
   return self;
 }
 

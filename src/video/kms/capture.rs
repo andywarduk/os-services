@@ -3,6 +3,9 @@
 //! VAAPI imports and encodes it on Intel and AMD; on NVIDIA's proprietary
 //! driver, EGL imports it and CUDA hands it to NVENC. A VAAPI driver without
 //! an H.264 encoder converts the frame, and OpenH264 encodes it on the CPU.
+//! A display engine with no GPU encoder API at all, as on a Raspberry Pi,
+//! scans out a linear buffer in system memory: the CPU reads and converts
+//! it, and OpenH264 encodes it.
 
 use crate::protocol::VideoCodec;
 use crate::video::display::{find_online, Display, DisplaySelector};
@@ -24,7 +27,7 @@ type Next = unsafe extern "C" fn(*mut c_void, PacketCallback, *const c_void, i32
 type EncoderName = unsafe extern "C" fn(*mut c_void) -> *const c_char;
 type Destroy = unsafe extern "C" fn(*mut c_void);
 
-/// The C functions of one backend; both backends have the same signatures.
+/// The C functions of one backend; every backend has the same signatures.
 struct Functions {
     new_encoder: NewEncoder,
     dimensions: Dimensions,
@@ -34,10 +37,11 @@ struct Functions {
     destroy: Destroy,
 }
 
-/// Both backends, from libipkvm-kms.so.
+/// The backends, from libipkvm-kms.so.
 struct Backends {
     vaapi: Functions,
     nvenc: Functions,
+    cpu: Functions,
 }
 
 /// The file name of the encoder library. It links VAAPI, EGL, GLES and
@@ -110,7 +114,8 @@ fn load_backends() -> Result<Backends, String> {
             }
         };
         // SAFETY: each symbol is the C function of this name in
-        // kms_vaapi.cpp or kms_nvenc.cpp, with the signature in Functions.
+        // kms_vaapi.cpp, kms_nvenc.cpp or kms_cpu.cpp, with the signature in
+        // Functions.
         let functions = |prefix: &str| -> Result<Functions, String> {
             let symbol = |name: &str| resolve(&format!("{prefix}_{name}"));
             unsafe {
@@ -128,6 +133,7 @@ fn load_backends() -> Result<Backends, String> {
         return Ok(Backends {
             vaapi: functions("kms_vaapi")?,
             nvenc: functions("kms_nvenc")?,
+            cpu: functions("kms_cpu")?,
         });
     }
     Err(format!("{} ({why})", KmsFailure::GraphicsLibrariesMissing))
@@ -145,12 +151,20 @@ fn dlerror() -> String {
 }
 
 /// The encoder family that takes a card's scanout. NVIDIA's proprietary
-/// driver has no VAAPI encoder, so its cards encode with NVENC.
+/// driver has no VAAPI encoder, so its cards encode with NVENC. The display
+/// engines in `CPU_DRIVERS` have no GPU encoder API, so the CPU reads their
+/// scanout and OpenH264 encodes it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Backend {
     Vaapi,
     Nvenc,
+    Cpu,
 }
+
+/// The kernel drivers of display engines whose GPU has neither VAAPI nor
+/// NVENC, and whose scanout is a linear RGB buffer the CPU can read: vc4,
+/// the display engine of every Raspberry Pi.
+const CPU_DRIVERS: &[&str] = &["vc4", "vc4-drm"];
 
 impl Backend {
     /// The backend for a DRM card node such as /dev/dri/card1, from the
@@ -158,6 +172,7 @@ impl Backend {
     pub fn for_card(device: &str) -> Self {
         match card_driver(device).as_deref() {
             Some("nvidia" | "nvidia-drm") => Self::Nvenc,
+            Some(driver) if CPU_DRIVERS.contains(&driver) => Self::Cpu,
             _ => Self::Vaapi,
         }
     }
@@ -169,6 +184,10 @@ impl Backend {
             (Self::Vaapi, VideoCodec::H265) => "hevc_vaapi",
             (Self::Nvenc, VideoCodec::H264) => "h264_nvenc",
             (Self::Nvenc, VideoCodec::H265) => "hevc_nvenc",
+            (Self::Cpu, VideoCodec::H264) => "openh264",
+            // The CPU pipeline has no H.265 encoder: it refuses this name, and
+            // H.265 is not offered.
+            (Self::Cpu, VideoCodec::H265) => "hevc",
         }
     }
 
@@ -179,6 +198,7 @@ impl Backend {
         Some(match self {
             Self::Vaapi => &backends.vaapi,
             Self::Nvenc => &backends.nvenc,
+            Self::Cpu => &backends.cpu,
         })
     }
 }

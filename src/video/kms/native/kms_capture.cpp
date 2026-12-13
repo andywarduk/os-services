@@ -7,6 +7,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -27,6 +29,34 @@ void log_av_error(const char *operation, int error) {
             std::to_string(error) + ")");
 }
 
+namespace {
+
+std::mutex open_errors_lock;
+// The reasons logged since a pipeline last opened. A probe tries each card,
+// so reasons of several cards alternate; each is logged once.
+std::set<std::string> open_errors;
+
+std::string drmtap_reason(const Drmtap *lib, drmtap_ctx *ctx, const char *what) {
+  const char *why = lib->error(ctx);
+  return std::string(what) + ": " + (why ? why : "unknown");
+}
+
+} // namespace
+
+void log_open_error(const std::string &message) {
+  std::lock_guard<std::mutex> guard(open_errors_lock);
+  // A bound, in case a reason carries a value that changes on each try.
+  if (open_errors.size() >= 32)
+    return;
+  if (open_errors.insert(message).second)
+    LOG_ERROR(message);
+}
+
+void forget_open_errors() {
+  std::lock_guard<std::mutex> guard(open_errors_lock);
+  open_errors.clear();
+}
+
 KmsOpenFailure KmsCapture::open(const char *device, uint32_t connector_id,
                                 KmsFrame &first) {
   lib = drmtap();
@@ -44,7 +74,7 @@ KmsOpenFailure KmsCapture::open(const char *device, uint32_t connector_id,
     config.helper_path = helper;
   ctx = lib->open(&config);
   if (!ctx) {
-    log_drmtap_error(lib, nullptr, "drmtap open failed");
+    log_open_error(drmtap_reason(lib, nullptr, "drmtap open failed"));
     return KMS_DEVICE_UNAVAILABLE;
   }
 
@@ -63,7 +93,7 @@ KmsOpenFailure KmsCapture::open(const char *device, uint32_t connector_id,
     lib->close(ctx);
     ctx = lib->open(&config);
     if (!ctx) {
-      log_drmtap_error(lib, nullptr, "selected CRTC open failed");
+      log_open_error(drmtap_reason(lib, nullptr, "selected CRTC open failed"));
       return KMS_DEVICE_UNAVAILABLE;
     }
   }
@@ -73,15 +103,15 @@ KmsOpenFailure KmsCapture::open(const char *device, uint32_t connector_id,
 
   int ret = lib->grab_desc(ctx, &first.desc, &first.info);
   if (ret < 0) {
-    log_drmtap_error(lib, ctx, "drmtap grab failed");
+    log_open_error(drmtap_reason(lib, ctx, "drmtap grab failed"));
     return ret == -ENODEV   ? KMS_NO_SCANOUT
            : ret == -EACCES ? KMS_HELPER_UNAVAILABLE
                             : KMS_PIPELINE_FAILED;
   }
   if (first.desc.width < MIN_SCANOUT_SIDE ||
       first.desc.height < MIN_SCANOUT_SIDE) {
-    LOG_ERROR("the scanout is " + std::to_string(first.desc.width) + "x" +
-              std::to_string(first.desc.height) + ", not a desktop yet");
+    log_open_error("the scanout is " + std::to_string(first.desc.width) + "x" +
+                   std::to_string(first.desc.height) + ", not a desktop yet");
     release(first);
     return KMS_NO_SCANOUT;
   }
@@ -173,6 +203,19 @@ int32_t KmsCapture::grab(KmsFrame &frame) {
 
 void KmsCapture::release(KmsFrame &frame) {
   lib->frame_release(ctx, &frame.info);
+}
+
+uint32_t KmsCapture::scanout_fb() const {
+  if (!crtc_id)
+    return 0;
+  // The CRTC's framebuffer is its primary plane's, which libdrmtap grabs.
+  // Reading it needs neither DRM master nor the helper's capability.
+  drmModeCrtc *crtc = drmModeGetCrtc(lib->drm_fd(ctx), crtc_id);
+  if (!crtc)
+    return 0;
+  const uint32_t fb = crtc->buffer_id;
+  drmModeFreeCrtc(crtc);
+  return fb;
 }
 
 KmsCursor::~KmsCursor() {
