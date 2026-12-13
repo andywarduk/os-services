@@ -54,16 +54,23 @@ pub const SESSION_VARIABLES: [&str; 4] = [
 pub const AUTOSTART_FILE: &str = "ipkvm-os-services.desktop";
 
 /// The XDG autostart entry that starts the unit at login. GNOME and KDE also
-/// start the unit through graphical-session.target, but Xfce, MATE and
-/// Cinnamon do not start that target. Every desktop runs autostart entries.
+/// start the unit through graphical-session.target, but Xfce, MATE, Cinnamon
+/// and labwc do not start that target. Every desktop runs autostart entries.
 /// A window manager alone, such as sway or i3, runs neither.
+///
+/// The entry starts only an enabled unit, so `systemctl --user disable`
+/// keeps the service off at the next login; `start` alone would start a
+/// disabled unit. It hands the session's variables to the user manager
+/// either way, so that a unit enabled and started later in the session
+/// has them.
 #[cfg(target_os = "linux")]
 pub fn autostart_entry() -> String {
     format!(
         "[Desktop Entry]
 Type=Application
 Name=IP-KVM OS Services
-Exec=sh -c \"systemctl --user import-environment {variables}; systemctl --user start {SYSTEMD_UNIT}\"
+Exec=sh -c \"systemctl --user import-environment {variables}; \
+systemctl --user is-enabled --quiet {SYSTEMD_UNIT} && systemctl --user start {SYSTEMD_UNIT}\"
 NoDisplay=true
 ",
         variables = SESSION_VARIABLES.join(" ")
@@ -237,6 +244,22 @@ mod tests {
         );
         assert!(entry.contains(r"Icon=/home/a b/i\\con.png"), "{entry}");
         assert!(menu_entry("/home/a\nb/AppRun", "/icon.png").is_err());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_autostart_entry_starts_only_an_enabled_unit() {
+        let entry = autostart_entry();
+        let exec = entry
+            .lines()
+            .find_map(|line| line.strip_prefix("Exec="))
+            .unwrap();
+        assert_eq!(
+            exec,
+            "sh -c \"systemctl --user import-environment DISPLAY XAUTHORITY WAYLAND_DISPLAY \
+             XDG_SESSION_TYPE; systemctl --user is-enabled --quiet ipkvm-os-services.service \
+             && systemctl --user start ipkvm-os-services.service\""
+        );
     }
 
     #[test]

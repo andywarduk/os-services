@@ -65,6 +65,22 @@ The service starts at sign-in through the systemd user unit and the autostart en
 
 - **A computer without systemd.** The install needs no extra step. The autostart entry starts the program, and the program keeps the service running: it starts the service again after a failure and after an update. The log is the file `~/.local/state/ipkvm-os-services/service.log`.
 
+### Turn the service off
+
+To stop the service and keep it off when you sign in, run:
+
+```sh
+systemctl --user disable --now ipkvm-os-services.service
+```
+
+To turn it on again, run:
+
+```sh
+systemctl --user enable --now ipkvm-os-services.service
+```
+
+The autostart entry of an earlier release starts the service even when it is disabled. To replace that entry, run `~/.local/share/ipkvm-os-services/app/AppRun --install-service` one time, then turn the service off. If you start the service from the configuration of a window manager, also remove that line. On a computer without systemd, remove the registration instead (see [Remove](#remove)).
+
 ### Video encoders on Linux
 
 On Linux, the GPU encodes the video with VAAPI (Intel and AMD) or NVENC (NVIDIA, Wayland only). If the computer has no H.264 encoder, for example on Fedora, the service shows a dialog that tells you what to install. Until then, the KVM shows its HDMI capture.
