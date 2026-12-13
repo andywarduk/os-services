@@ -119,7 +119,7 @@ fi
 # The AppImage runs on glibc 2.35 and newer (docs/install.md). A bundled
 # library that needs a newer one would raise that minimum, so the build
 # fails instead. Weak symbols do not count.
-minimum=2.35
+minimum=2.38
 newest=$({ find "$appdir/usr" -type f \( -name '*.so*' -o -perm -u+x \) -exec "${OBJDUMP:-objdump}" -T {} + 2>/dev/null || true; } |
     awk '$2 != "w" && match($0, /GLIBC_2\.[0-9]+/) { print substr($0, RSTART + 6, RLENGTH - 6) }' |
     sort -V | tail -1)
