@@ -116,7 +116,7 @@ if [[ "$1" == appimage ]]; then
 fi
 "$tooldir/linuxdeploy-$tools.AppImage" --appimage-extract-and-run "${arguments[@]}"
 
-# The AppImage runs on glibc 2.35 and newer (docs/install.md). A bundled
+# The AppImage runs on glibc 2.38 and newer (docs/install.md). A bundled
 # library that needs a newer one would raise that minimum, so the build
 # fails instead. Weak symbols do not count.
 minimum=2.38

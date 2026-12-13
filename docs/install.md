@@ -43,7 +43,7 @@ sudo usermod -aG ipkvm-capture <user>
 
 If the AppImage does not start or shows an error, check that the computer has what it needs:
 
-- glibc 2.38 or newer, for example Debian 12, Ubuntu 22.04 or Fedora 36 and newer. On an older system, the AppImage does not start.
+- glibc 2.38 or newer, for example Debian 13, Ubuntu 24.04 or Fedora 39 and newer. On an older system, the AppImage does not start.
 - For video, the VAAPI, EGL and GLES libraries of the computer. These libraries must match the graphics drivers, so the AppImage does not include them. A desktop installation has them. Without them, the service starts and the clipboard, the terminal and file transfer work, but the KVM shows its HDMI capture. To install them on a minimal installation, for example on Ubuntu:
 
   ```sh
@@ -87,7 +87,7 @@ On Linux, the GPU encodes the video with VAAPI (Intel and AMD) or NVENC (NVIDIA,
 
 ### Raspberry Pi
 
-A Raspberry Pi has no VAAPI or NVENC encoder, so the CPU reads the display and OpenH264 encodes it. Install OpenH264 if it is not there: `sudo apt install libopenh264-8` on Raspberry Pi OS based on Debian 13, `libopenh264-7` on Debian 12. The CPU pipeline sends H.264 only, at the display's refresh rate up to 60 frames a second. While the desktop does not change, it sends one frame a second, which the KVM's web page needs, and at 2560x1440 uses about 2.5% of one CPU core.
+A Raspberry Pi has no VAAPI or NVENC encoder, so the CPU reads the display and OpenH264 encodes it. The AppImage needs Raspberry Pi OS based on Debian 13 or newer. Install OpenH264 if it is not there: `sudo apt install libopenh264-8`. The CPU pipeline sends H.264 only, at the display's refresh rate up to 60 frames a second. While the desktop does not change, it sends one frame a second, which the KVM's web page needs, and at 2560x1440 uses about 2.5% of one CPU core.
 
 The CPU's time per frame grows with the resolution. A Raspberry Pi 5 keeps up with 30 frames a second at 1920x1080. At 2560x1440, it sends about 24 frames a second while a video plays on the screen. For smoother video, choose a 1920x1080 EDID in the KVM's web UI.
 
